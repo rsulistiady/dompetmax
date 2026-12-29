@@ -19,13 +19,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
-          cache-disabled: true
+          cache-read-only: false
       - name: Build temporary debug APK without a release key
         run: |
           set -eu
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           sed -i 's/compileSdk = 35/compileSdk = 36/; /signingConfig = signingConfigs.getByName("debugConfig")/d; /alias(libs.plugins.roborazzi)/d' app/build.gradle.kts
           sed -i '/alias(libs.plugins.roborazzi)/d' build.gradle.kts
+          sed -i '/^package /a import androidx.compose.ui.text.style.TextOverflow' app/src/main/java/com/example/ui/screens/InvestmentScreen.kt
           gradle --no-configuration-cache --no-daemon :app:assembleDebug
       - name: Enable hardware acceleration on the disposable runner
         run: sudo chmod 666 /dev/kvm
@@ -36,6 +37,7 @@ jobs:
           target: google_apis
           profile: pixel_2
           disable-animations: true
+          emulator-boot-timeout: 300
           script: |
             adb shell wm size 1080x1920
             adb shell wm density 400
