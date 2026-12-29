@@ -1,0 +1,54 @@
+name: DompetMax Play screenshots
+on:
+  push:
+    branches: [preview/dompetmax-play-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+          cache-disabled: true
+      - name: Build temporary debug APK without a release key
+        run: |
+          set -eu
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          sed -i 's/compileSdk = 35/compileSdk = 36/; /signingConfig = signingConfigs.getByName("debugConfig")/d; /alias(libs.plugins.roborazzi)/d' app/build.gradle.kts
+          sed -i '/alias(libs.plugins.roborazzi)/d' build.gradle.kts
+          gradle --no-configuration-cache --no-daemon :app:assembleDebug
+      - name: Enable hardware acceleration on the disposable runner
+        run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb shell wm size 1080x1920
+            adb shell wm density 400
+            adb shell settings put system screen_off_timeout 600000
+            adb shell cmd uimode night no
+            adb install app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -W -n com.dompetmax.app/com.example.MainActivity
+            sleep 6
+            mkdir -p screenshots
+            for item in 108:01-dashboard 324:02-transaksi 540:03-tagihan 756:04-investasi 972:05-pengaturan; do adb shell input tap ${item%:*} 1760; sleep 2; adb shell uiautomator dump /sdcard/window.xml >/dev/null; adb shell cat /sdcard/window.xml | grep -q com.dompetmax.app || exit 1; adb exec-out screencap -p > screenshots/${item#*:}.png; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DompetMax-screenshots
+          path: screenshots/*.png
+          if-no-files-found: error
+          retention-days: 3
