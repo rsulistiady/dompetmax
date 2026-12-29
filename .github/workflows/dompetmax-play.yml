@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   capture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +16,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
@@ -24,7 +23,7 @@ jobs:
       - name: Build temporary debug APK without a release key
         run: |
           set -eu
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           sed -i 's/compileSdk = 35/compileSdk = 36/; /signingConfig = signingConfigs.getByName("debugConfig")/d; /alias(libs.plugins.roborazzi)/d' app/build.gradle.kts
           sed -i '/alias(libs.plugins.roborazzi)/d' build.gradle.kts
           gradle --no-configuration-cache --no-daemon :app:assembleDebug
